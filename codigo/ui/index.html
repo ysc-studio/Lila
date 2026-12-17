@@ -135,6 +135,7 @@ header .sp{flex:1}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--raise);border:1px solid var(--line2);padding:10px 16px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100vw - 32px)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .banner{margin-top:18px;padding:12px 14px;border:1px solid #5a4a2c;background:#201b13;border-radius:9px;color:var(--warn);font-size:13px}
+.banner.update{display:flex;align-items:center;justify-content:space-between;gap:12px;border-color:var(--lila2);background:var(--lila-dim);color:var(--text)}
 .banner code{font-family:var(--mono);background:#2b2418;padding:1px 6px;border-radius:4px}
 footer{margin-top:50px;color:#544d5c;font:11.5px var(--mono);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .7s linear infinite}
@@ -212,6 +213,8 @@ footer{margin-top:50px;color:#544d5c;font:11.5px var(--mono);display:flex;justif
     <div class="sects" id="langs" title="Idioma"><button data-lang="es">ES</button><button data-lang="en">EN</button></div>
     <button class="ghost" id="quit" title="Cerrar lila"><svg class="i"><use href="#i-power"/></svg></button>
   </header>
+
+  <div class="banner update" id="update" hidden><span id="updateTxt"></span><button class="btn main" id="updateBtn">Actualizar</button></div>
 
   <div id="secDl">
   <div class="banner" id="noff" hidden>Falta <b>ffmpeg</b> (lo necesito para unir video+audio y convertir a mp3/wav). Abrí una terminal y corré <code>winget install Gyan.FFmpeg</code>, después reiniciá lila.</div>
@@ -730,6 +733,26 @@ $('#imgGo').onclick = async () => {
   toast(t('Listo: {n} convertida(s)', {n: ok}) + (sk ? ' · ' + t('{n} salteada(s)', {n: sk}) : '') + (er ? ' · ' + t('{n} con error', {n: er}) : ''));
 };
 
+async function checkUpdate(){
+  let latest;
+  try { latest = (await api('update')).latest; } catch { return; }
+  if (!latest) return;
+  $('#updateTxt').textContent = t('Hay una versión nueva de lila: {v}', {v: latest});
+  $('#update').hidden = false;
+}
+$('#updateBtn').onclick = async () => {
+  const btn = $('#updateBtn');
+  btn.disabled = true; btn.textContent = t('Actualizando…');
+  const reset = msg => { btn.disabled = false; btn.textContent = t('Actualizar'); toast(msg); };
+  let latest;
+  try { latest = (await api('update', {})).latest; } catch(e){ return reset(e.message); }
+  for (let i = 0; i < 120; i++) {
+    await new Promise(r => setTimeout(r, 1000));
+    try { if ((await api('config')).version === latest) return location.reload(); } catch {}
+  }
+  reset(t('Cerrá lila y volvé a abrirla'));
+};
+
 $('#langs').onclick = async e => {
   const b = e.target.closest('button'); if (!b || b.dataset.lang === LANG) return;
   if (imgBusy || (imgs.length && !confirm(t('¿Cambiar de idioma? La lista de imágenes se vacía.')))) return;
@@ -764,6 +787,7 @@ $('#langs').onclick = async e => {
   $('#langs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
   renderImgOpts(); renderImgs();
   try { if (localStorage.getItem('lila-sec') === 'img') showSec('img'); } catch {}
+  checkUpdate();
   await loadHist(); poll();
   $('#url').focus();
 })();

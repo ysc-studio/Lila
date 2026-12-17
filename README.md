@@ -13,6 +13,15 @@
 - Modo sin pérdida verificado píxel por píxel (WebP y PNG).
 - Interfaz en español e inglés.
 
+## Instalación
+
+Descargá desde [Releases](https://github.com/ysc-studio/Lila/releases):
+
+- `lila-setup.exe`: instalador con asistente en español o inglés.
+- `lila.exe`: versión portable.
+
+lila avisa cuando hay una versión nueva y se actualiza desde la propia aplicación.
+
 ## Requisitos
 
 - Windows 10 u 11 con Microsoft Edge.
@@ -32,7 +41,13 @@ py codigo/app.py
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Deja `lila.exe` en la raíz del proyecto. No necesita instalación.
+Deja `lila.exe` en la raíz del proyecto. Si [Inno Setup 6](https://jrsoftware.org/isinfo.php) está instalado, también genera `lila-setup.exe`.
+
+## Publicar una versión
+
+1. Subir el número de `VERSION` en `codigo/app.py`.
+2. Ejecutar `build.ps1`.
+3. Crear un Release con el tag `vX.Y.Z` y adjuntar `lila.exe` y `lila-setup.exe`.
 
 ## Tecnología
 

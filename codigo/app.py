@@ -1,4 +1,5 @@
 import glob
+import hashlib
 import json
 import os
 import shutil
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.request
 import uuid
 import webbrowser
 from pathlib import Path
@@ -25,6 +27,11 @@ DATA.mkdir(exist_ok=True)
 HIST_FILE = DATA / "historial.json"
 CONF_FILE = DATA / "ajustes.json"
 PORT = 7377
+VERSION = "1.1.0"
+REPO = "ysc-studio/Lila"
+RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
+DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
+updating = threading.Lock()
 
 app = Flask(__name__, static_folder=None)
 lock = threading.Lock()
@@ -559,7 +566,7 @@ def api_config():
     c = get_conf()
     c.setdefault("img_folder", default_img_folder())
     c["ffmpeg"] = HAS_FFMPEG
-    c["version"] = yt_dlp.version.__version__
+    c["version"] = VERSION
     return jsonify(c)
 
 
@@ -622,10 +629,127 @@ def api_open():
     return jsonify(ok=True)
 
 
+def quit_soon():
+    threading.Timer(0.5, lambda: os._exit(0)).start()
+
+
 @app.post("/api/quit")
 def api_quit():
-    threading.Timer(0.3, lambda: os._exit(0)).start()
+    quit_soon()
     return jsonify(ok=True)
+
+
+def version_tuple(text):
+    parts = str(text).strip().lstrip("vV").split(".")
+    if not all(p.isdigit() for p in parts):
+        return ()
+    return tuple(int(p) for p in (parts + ["0", "0"])[:3])
+
+
+def is_installed():
+    return getattr(sys, "frozen", False) and Path(sys.executable).with_name("unins000.exe").exists()
+
+
+def latest_release():
+    req = urllib.request.Request(RELEASE_API, headers={"User-Agent": "lila", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=8) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    wanted = "lila-setup.exe" if is_installed() else "lila.exe"
+    asset = next((a for a in data.get("assets", []) if a.get("name") == wanted), None)
+    return data.get("tag_name", ""), asset
+
+
+def newer_asset():
+    tag, asset = latest_release()
+    if asset and version_tuple(tag) > version_tuple(VERSION):
+        return tag.lstrip("vV"), asset
+    return None, None
+
+
+def download_verified(asset, dest):
+    url = asset.get("browser_download_url", "")
+    digest = asset.get("digest") or ""
+    if not url.startswith(DOWNLOAD_PREFIX) or not digest.startswith("sha256:"):
+        raise ValueError("No pude verificar la actualización")
+    sha = hashlib.sha256()
+    req = urllib.request.Request(url, headers={"User-Agent": "lila"})
+    with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as out:
+        while chunk := r.read(1 << 16):
+            sha.update(chunk)
+            out.write(chunk)
+    if sha.hexdigest() != digest.split(":", 1)[1].lower():
+        dest.unlink(missing_ok=True)
+        raise ValueError("No pude verificar la actualización")
+
+
+def launch(args):
+    env = os.environ | {"PYINSTALLER_RESET_ENVIRONMENT": "1"}
+    subprocess.Popen(args, env=env, close_fds=True)
+
+
+def apply_portable(asset):
+    exe = Path(sys.executable)
+    new = exe.with_name(exe.stem + ".new.exe")
+    old = exe.with_name(exe.stem + ".old.exe")
+    download_verified(asset, new)
+    old.unlink(missing_ok=True)
+    exe.rename(old)
+    try:
+        new.rename(exe)
+        launch([str(exe), "--updated", "--no-window"])
+    except OSError:
+        old.replace(exe)
+        raise
+
+
+def apply_installed(asset):
+    setup = Path(tempfile.gettempdir()) / "lila-setup.exe"
+    download_verified(asset, setup)
+    launch([str(setup), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])
+
+
+@app.get("/api/update")
+def api_update_check():
+    if not getattr(sys, "frozen", False):
+        return jsonify(latest=None)
+    try:
+        latest, _ = newer_asset()
+    except Exception:
+        latest = None
+    return jsonify(latest=latest)
+
+
+@app.post("/api/update")
+def api_update_apply():
+    if not getattr(sys, "frozen", False):
+        return jsonify(error="No hay actualización disponible"), 400
+    if any(j["status"] == "activo" for j in list(jobs.values())):
+        return jsonify(error="Esperá a que terminen las descargas"), 400
+    if not updating.acquire(blocking=False):
+        return jsonify(error="Ya se está actualizando"), 409
+    try:
+        latest, asset = newer_asset()
+        if not asset:
+            return jsonify(error="No hay actualización disponible"), 400
+        (apply_installed if is_installed() else apply_portable)(asset)
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    except Exception:
+        return jsonify(error="No se pudo actualizar. Probá de nuevo más tarde."), 500
+    finally:
+        updating.release()
+    quit_soon()
+    return jsonify(latest=latest)
+
+
+def clean_after_update():
+    if getattr(sys, "frozen", False):
+        exe = Path(sys.executable)
+        for name in (exe.stem + ".old.exe", exe.stem + ".new.exe"):
+            try:
+                exe.with_name(name).unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 @app.get("/")
@@ -640,7 +764,6 @@ def static_files(p):
 
 def is_lila(port):
     try:
-        import urllib.request
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/config", timeout=1.5) as r:
             d = json.loads(r.read().decode("utf-8"))
         return "folder" in d and "ffmpeg" in d
@@ -681,6 +804,12 @@ def open_window(port):
 
 if __name__ == "__main__":
     no_window = "--no-window" in sys.argv
+    if "--updated" in sys.argv:
+        for _ in range(20):
+            time.sleep(1)
+            if not is_lila(PORT):
+                break
+    clean_after_update()
     port, running = pick_port()
     if running:
         if not no_window:
