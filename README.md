@@ -1,0 +1,47 @@
+<p align="center"><img src="codigo/ui/logo.png" width="128" alt="lila"></p>
+
+<h1 align="center">lila</h1>
+
+<p align="center">Aplicación portable para Windows: descarga de video y audio, y conversor de imágenes.</p>
+
+## Funciones
+
+- Descarga de videos, shorts y playlists en MP4, MKV, WEBM o MOV.
+- Extracción de audio en MP3, WAV, FLAC, M4A, OPUS, OGG o AAC.
+- Historial con búsqueda y filtros.
+- Conversión de imágenes por lotes a WebP, PNG o AVIF.
+- Modo sin pérdida verificado píxel por píxel (WebP y PNG).
+- Interfaz en español e inglés.
+
+## Requisitos
+
+- Windows 10 u 11 con Microsoft Edge.
+- [ffmpeg](https://ffmpeg.org/): `winget install Gyan.FFmpeg`
+- [Deno](https://deno.com/) o [Node.js](https://nodejs.org/) para las descargas de YouTube.
+
+## Ejecutar desde el código
+
+```powershell
+py -m pip install -r requirements.txt
+py codigo/app.py
+```
+
+## Generar el portable
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+Deja `lila.exe` en la raíz del proyecto. No necesita instalación.
+
+## Tecnología
+
+Python, Flask, yt-dlp, ffmpeg, Pillow, HTML, CSS y JavaScript.
+
+## Uso
+
+Descargá solo contenido propio o que tengas permiso para descargar, respetando los términos de cada sitio.
+
+## Propiedad intelectual
+
+© 2026 YSC - Francisco Espindola. Todos los derechos reservados. Ver [LICENSE](LICENSE).

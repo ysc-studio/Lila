@@ -1,0 +1,8 @@
+*.exe
+*.spec
+*.pyc
+__pycache__/
+build/
+dist/
+codigo/data/
+.claude/
