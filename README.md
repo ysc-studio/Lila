@@ -46,7 +46,7 @@ Deja `lila.exe` en la raíz del proyecto. Si [Inno Setup 6](https://jrsoftware.o
 
 1. Subir el número de `VERSION` en `codigo/app.py`.
 2. Ejecutar `build.ps1`.
-3. Crear un Release con el tag `vX.Y.Z` y adjuntar `lila.exe` y `lila-setup.exe`.
+3. Crear un Release con el tag `vX.Y.Z` y adjuntar `lila.exe`, `lila-setup.exe` y `latest.json`.
 
 ## Tecnología
 

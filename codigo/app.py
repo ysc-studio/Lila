@@ -27,9 +27,9 @@ DATA.mkdir(exist_ok=True)
 HIST_FILE = DATA / "historial.json"
 CONF_FILE = DATA / "ajustes.json"
 PORT = 7377
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 REPO = "ysc-studio/Lila"
-RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
+LATEST_URL = f"https://github.com/{REPO}/releases/latest/download/latest.json"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
 updating = threading.Lock()
 
@@ -723,12 +723,14 @@ def is_installed():
 
 
 def latest_release():
-    req = urllib.request.Request(RELEASE_API, headers={"User-Agent": "lila", "Accept": "application/vnd.github+json"})
+    req = urllib.request.Request(LATEST_URL, headers={"User-Agent": "lila"})
     with urllib.request.urlopen(req, timeout=8) as r:
-        data = json.loads(r.read().decode("utf-8"))
+        data = json.loads(r.read().decode("utf-8-sig"))
+    version = str(data.get("version", ""))
     wanted = "lila-setup.exe" if is_installed() else "lila.exe"
-    asset = next((a for a in data.get("assets", []) if a.get("name") == wanted), None)
-    return data.get("tag_name", ""), asset
+    sha = data.get("files", {}).get(wanted)
+    asset = {"browser_download_url": f"{DOWNLOAD_PREFIX}v{version}/{wanted}", "digest": f"sha256:{sha}"} if sha else None
+    return version, asset
 
 
 def newer_asset():

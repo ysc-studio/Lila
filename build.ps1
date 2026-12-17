@@ -36,3 +36,12 @@ if ($iscc) {
 } else {
   Write-Warning "Inno Setup 6 no esta instalado: no se genero lila-setup.exe"
 }
+
+$names = @("lila.exe")
+if ($iscc) { $names += "lila-setup.exe" }
+$files = @{}
+foreach ($name in $names) {
+  $files[$name] = (Get-FileHash (Join-Path $root $name) -Algorithm SHA256).Hash.ToLower()
+}
+[IO.File]::WriteAllText((Join-Path $root "latest.json"), (@{ version = $version; files = $files } | ConvertTo-Json))
+Write-Host "latest.json $version"

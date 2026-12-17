@@ -1,4 +1,5 @@
 *.exe
+latest.json
 *.spec
 *.pyc
 __pycache__/
