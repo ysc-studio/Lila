@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>lila</title>
+<title>Lila</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -200,7 +200,7 @@ footer{margin-top:50px;color:#544d5c;font:11.5px var(--mono);display:flex;justif
 
 <div class="wrap">
   <header>
-    <div class="mark"><img src="logo.png" alt="">lila<small id="ver"></small></div>
+    <div class="mark"><img src="logo.png" alt="">Lila<small id="ver"></small></div>
     <nav class="sects" id="sects">
       <button data-sec="dl" class="on"><svg class="i"><use href="#i-down"/></svg>Bajar</button>
       <button data-sec="img"><svg class="i"><use href="#i-image"/></svg>Imágenes</button>
@@ -211,13 +211,13 @@ footer{margin-top:50px;color:#544d5c;font:11.5px var(--mono);display:flex;justif
     </button>
     <button class="ghost" id="openFolder" title="Abrir carpeta"><svg class="i"><use href="#i-link"/></svg></button>
     <div class="sects" id="langs" title="Idioma"><button data-lang="es">ES</button><button data-lang="en">EN</button></div>
-    <button class="ghost" id="quit" title="Cerrar lila"><svg class="i"><use href="#i-power"/></svg></button>
+    <button class="ghost" id="quit" title="Cerrar Lila"><svg class="i"><use href="#i-power"/></svg></button>
   </header>
 
   <div class="banner update" id="update" hidden><span id="updateTxt"></span><button class="btn main" id="updateBtn">Actualizar</button></div>
 
   <div id="secDl">
-  <div class="banner" id="noff" hidden>Falta <b>ffmpeg</b> (lo necesito para unir video+audio y convertir a mp3/wav). Abrí una terminal y corré <code>winget install Gyan.FFmpeg</code>, después reiniciá lila.</div>
+  <div class="banner update" id="noff" hidden><span id="depsTxt"></span><button class="btn main" id="depsBtn">Instalar</button></div>
 
   <section class="paste">
     <label for="url">Link de YouTube — video, short o playlist</label>
@@ -433,8 +433,8 @@ async function pickFolder(){
 }
 $('#folderBtn').onclick = pickFolder; $('#destBtn').onclick = pickFolder;
 $('#openFolder').onclick = () => api('open', {path: conf.folder}).catch(e => toast(e.message));
-$('#quit').onclick = async () => { if (!confirm(t('¿Cerrar lila? Las descargas en curso se cortan.'))) return;
-  await api('quit', {}).catch(() => {}); document.body.innerHTML = '<p style="padding:40px;color:#7f778a;font-family:sans-serif">' + t('lila está cerrada. Ya podés cerrar esta ventana.') + '</p>'; window.close(); };
+$('#quit').onclick = async () => { if (!confirm(t('¿Cerrar Lila? Las descargas en curso se cortan.'))) return;
+  await api('quit', {}).catch(() => {}); document.body.innerHTML = '<p style="padding:40px;color:#7f778a;font-family:sans-serif">' + t('Lila está cerrada. Ya podés cerrar esta ventana.') + '</p>'; window.close(); };
 
 const looksLikeUrl = s => /^https?:\/\/|youtu\.?be|youtube\.com/i.test(s);
 let lookSeq = 0;
@@ -617,7 +617,7 @@ const IFMT = {
   png:  'PNG optimizado: recomprime al máximo sin tocar un píxel. Útil para achicar PNG pesados sin cambiar de formato.'
 };
 const IMODE = {
-  lossless: 'Idéntica al original, píxel por píxel. Después de convertir, lila abre la nueva y la compara contra la original: si no son iguales, no la guarda.',
+  lossless: 'Idéntica al original, píxel por píxel. Después de convertir, Lila abre la nueva y la compara contra la original: si no son iguales, no la guarda.',
   alta: 'Calidad 95%: a simple vista no se nota diferencia, pero no es idéntica. Sirve para fotos JPG, que en modo sin pérdida suelen quedar más pesadas.'
 };
 function renderImgOpts(){
@@ -733,11 +733,34 @@ $('#imgGo').onclick = async () => {
   toast(t('Listo: {n} convertida(s)', {n: ok}) + (sk ? ' · ' + t('{n} salteada(s)', {n: sk}) : '') + (er ? ' · ' + t('{n} con error', {n: er}) : ''));
 };
 
+function showDeps(d){
+  const missing = [!d.ffmpeg && 'ffmpeg', !d.js && 'Deno'].filter(Boolean);
+  $('#noff').hidden = !missing.length;
+  $('#depsTxt').textContent = t('Falta {x} para las descargas. Al instalar aceptás sus licencias.', {x: missing.join(' + ')});
+}
+async function followDeps(){
+  const btn = $('#depsBtn');
+  btn.disabled = true;
+  let d;
+  do {
+    try { d = await api('deps'); } catch { break; }
+    if (d.running) { btn.textContent = t('Instalando {x}…', {x: d.current}); await new Promise(r => setTimeout(r, 1500)); }
+  } while (d.running);
+  btn.disabled = false; btn.textContent = t('Instalar');
+  if (!d) return;
+  showDeps(d);
+  if (d.error) toast(t(d.error));
+  else if (d.ffmpeg && d.js) toast(t('Listo, ya podés descargar'));
+}
+$('#depsBtn').onclick = async () => {
+  try { await api('deps', {}); } catch(e){ return toast(e.message); }
+  followDeps();
+};
 async function checkUpdate(){
   let latest;
   try { latest = (await api('update')).latest; } catch { return; }
   if (!latest) return;
-  $('#updateTxt').textContent = t('Hay una versión nueva de lila: {v}', {v: latest});
+  $('#updateTxt').textContent = t('Hay una versión nueva de Lila: {v}', {v: latest});
   $('#update').hidden = false;
 }
 $('#updateBtn').onclick = async () => {
@@ -750,7 +773,7 @@ $('#updateBtn').onclick = async () => {
     await new Promise(r => setTimeout(r, 1000));
     try { if ((await api('config')).version === latest) return location.reload(); } catch {}
   }
-  reset(t('Cerrá lila y volvé a abrirla'));
+  reset(t('Cerrá Lila y volvé a abrirla'));
 };
 
 $('#langs').onclick = async e => {
@@ -774,7 +797,7 @@ $('#langs').onclick = async e => {
       if (conf.img.skip != null) $('#iSkip').checked = !!conf.img.skip;
     }
     $('#ver').textContent = conf.version || '';
-    $('#noff').hidden = !!conf.ffmpeg;
+    showDeps(conf);
     if (conf.last) {
       const l = conf.last;
       if (l.kind) mode = l.kind;
@@ -783,11 +806,12 @@ $('#langs').onclick = async e => {
       if (l.kind === 'audio') $('#aMeta').checked = l.meta !== false;
     }
     setMode(mode);
-  } catch { toast(t('No puedo hablar con lila')); }
+  } catch { toast(t('No puedo hablar con Lila')); }
   $('#langs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
   renderImgOpts(); renderImgs();
   try { if (localStorage.getItem('lila-sec') === 'img') showSec('img'); } catch {}
   checkUpdate();
+  api('deps').then(d => d.running && followDeps()).catch(() => {});
   await loadHist(); poll();
   $('#url').focus();
 })();

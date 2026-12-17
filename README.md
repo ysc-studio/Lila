@@ -1,6 +1,6 @@
-<p align="center"><img src="codigo/ui/logo.png" width="128" alt="lila"></p>
+<p align="center"><img src="codigo/ui/logo.png" width="128" alt="Lila"></p>
 
-<h1 align="center">lila</h1>
+<h1 align="center">Lila</h1>
 
 <p align="center">Aplicación portable para Windows: descarga de video y audio, y conversor de imágenes.</p>
 
@@ -20,13 +20,12 @@ Descargá desde [Releases](https://github.com/ysc-studio/Lila/releases):
 - `lila-setup.exe`: instalador con asistente en español o inglés.
 - `lila.exe`: versión portable.
 
-lila avisa cuando hay una versión nueva y se actualiza desde la propia aplicación.
+Lila avisa cuando hay una versión nueva y se actualiza desde la propia aplicación.
 
 ## Requisitos
 
 - Windows 10 u 11 con Microsoft Edge.
-- [ffmpeg](https://ffmpeg.org/): `winget install Gyan.FFmpeg`
-- [Deno](https://deno.com/) o [Node.js](https://nodejs.org/) para las descargas de YouTube.
+- [ffmpeg](https://ffmpeg.org/) y [Deno](https://deno.com/) (o Node.js) para las descargas. Si faltan, Lila los instala con un botón usando winget.
 
 ## Ejecutar desde el código
 

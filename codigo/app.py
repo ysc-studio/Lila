@@ -27,7 +27,7 @@ DATA.mkdir(exist_ok=True)
 HIST_FILE = DATA / "historial.json"
 CONF_FILE = DATA / "ajustes.json"
 PORT = 7377
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 REPO = "ysc-studio/Lila"
 RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 DOWNLOAD_PREFIX = f"https://github.com/{REPO}/releases/download/"
@@ -76,8 +76,26 @@ def find_ffmpeg():
     return None
 
 
-FFMPEG_DIR = find_ffmpeg()
-HAS_FFMPEG = bool(FFMPEG_DIR or shutil.which("ffmpeg"))
+def find_deno():
+    found = shutil.which("deno")
+    if found:
+        return found
+    la = os.environ.get("LOCALAPPDATA", "")
+    cands = [os.path.join(la, "Microsoft", "WinGet", "Links", "deno.exe")]
+    cands += glob.glob(os.path.join(la, "Microsoft", "WinGet", "Packages", "DenoLand.Deno*", "deno.exe"))
+    cands += [os.path.join(str(Path.home()), ".deno", "bin", "deno.exe")]
+    return next((c for c in cands if os.path.isfile(c)), None)
+
+
+def detect_tools():
+    global FFMPEG_DIR, HAS_FFMPEG, DENO, HAS_JS
+    FFMPEG_DIR = find_ffmpeg()
+    HAS_FFMPEG = bool(FFMPEG_DIR or shutil.which("ffmpeg"))
+    DENO = find_deno()
+    HAS_JS = bool(DENO or shutil.which("node"))
+
+
+detect_tools()
 
 
 def base_opts():
@@ -92,7 +110,9 @@ def base_opts():
     }
     if FFMPEG_DIR:
         o["ffmpeg_location"] = FFMPEG_DIR
-    if not shutil.which("deno") and shutil.which("node"):
+    if DENO:
+        o["js_runtimes"] = {"deno": {"path": DENO}}
+    elif shutil.which("node"):
         o["js_runtimes"] = {"node": {}}
     return o
 
@@ -349,7 +369,7 @@ def api_download():
     if not url:
         return jsonify(error="Falta el link"), 400
     if not HAS_FFMPEG:
-        return jsonify(error="No encuentro ffmpeg. Instalalo con: winget install Gyan.FFmpeg"), 400
+        return jsonify(error="Falta ffmpeg. Instalalo con el botón del aviso de arriba."), 400
     p = b.get("params") or {}
     p["kind"] = "audio" if p.get("kind") == "audio" else "video"
     if p["kind"] == "audio" and p.get("audio_fmt") not in AUDIO_FORMATS:
@@ -566,6 +586,7 @@ def api_config():
     c = get_conf()
     c.setdefault("img_folder", default_img_folder())
     c["ffmpeg"] = HAS_FFMPEG
+    c["js"] = HAS_JS
     c["version"] = VERSION
     return jsonify(c)
 
@@ -626,6 +647,57 @@ def api_open():
             os.startfile(folder)
         else:
             return jsonify(error="Ya no existe"), 404
+    return jsonify(ok=True)
+
+
+deps = {"running": False, "current": None, "error": None}
+deps_lock = threading.Lock()
+
+
+def find_winget():
+    local = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps" / "winget.exe"
+    return shutil.which("winget") or (str(local) if local.exists() else None)
+
+
+def install_deps(winget, missing):
+    try:
+        for name, package in missing:
+            deps["current"] = name
+            subprocess.run(
+                [winget, "install", "--id", package, "-e", "--source", "winget", "--silent",
+                 "--disable-interactivity", "--accept-source-agreements", "--accept-package-agreements"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=900)
+            detect_tools()
+            if not (HAS_FFMPEG if name == "ffmpeg" else HAS_JS):
+                deps["error"] = "No se pudo instalar. Revisá tu conexión y probá de nuevo."
+                return
+    except Exception:
+        deps["error"] = "No se pudo instalar. Revisá tu conexión y probá de nuevo."
+    finally:
+        deps.update(running=False, current=None)
+
+
+@app.get("/api/deps")
+def api_deps():
+    return jsonify(deps | {"ffmpeg": HAS_FFMPEG, "js": HAS_JS})
+
+
+@app.post("/api/deps")
+def api_deps_install():
+    with deps_lock:
+        if deps["running"]:
+            return jsonify(ok=True)
+        detect_tools()
+        missing = [(n, p) for n, p, ok in (("ffmpeg", "Gyan.FFmpeg", HAS_FFMPEG),
+                                           ("Deno", "DenoLand.Deno", HAS_JS)) if not ok]
+        if not missing:
+            return jsonify(ok=True)
+        winget = find_winget()
+        if not winget:
+            return jsonify(error="Tu Windows no tiene winget. Instalá «Instalador de aplicación» desde Microsoft Store."), 400
+        deps.update(running=True, current=missing[0][0], error=None)
+    threading.Thread(target=install_deps, args=(winget, missing), daemon=True).start()
     return jsonify(ok=True)
 
 

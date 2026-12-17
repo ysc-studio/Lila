@@ -3,10 +3,10 @@ VSVersionInfo(
   kids=[
     StringFileInfo([StringTable("040904B0", [
       StringStruct("CompanyName", "YSC"),
-      StringStruct("FileDescription", "lila"),
+      StringStruct("FileDescription", "Lila"),
       StringStruct("FileVersion", "0.0.0"),
       StringStruct("LegalCopyright", "(c) 2026 YSC - Francisco Espindola"),
-      StringStruct("ProductName", "lila"),
+      StringStruct("ProductName", "Lila"),
       StringStruct("ProductVersion", "0.0.0")])]),
     VarFileInfo([VarStruct("Translation", [1033, 1200])])
   ]

@@ -4,7 +4,7 @@
 
 [Setup]
 AppId={{6F0B1C7E-9A52-4E8B-9C3D-2B7A1F4D8E10}
-AppName=lila
+AppName=Lila
 AppVersion={#AppVersion}
 AppPublisher=YSC - Francisco Espindola
 AppCopyright=(c) 2026 YSC - Francisco Espindola
@@ -29,8 +29,8 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 es.InstallFFmpeg=Instalar ffmpeg (necesario para las descargas)
 en.InstallFFmpeg=Install ffmpeg (required for downloads)
-es.CloseLila=Cerrá lila antes de continuar.
-en.CloseLila=Please close lila before continuing.
+es.CloseLila=Cerrá Lila antes de continuar.
+en.CloseLila=Please close Lila before continuing.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
@@ -40,12 +40,12 @@ Name: "ffmpeg"; Description: "{cm:InstallFFmpeg}"; Check: not WizardSilent
 Source: "lila.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\lila"; Filename: "{app}\lila.exe"
-Name: "{autodesktop}\lila"; Filename: "{app}\lila.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Lila"; Filename: "{app}\lila.exe"
+Name: "{autodesktop}\Lila"; Filename: "{app}\lila.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{cmd}"; Parameters: "/c winget install --id Gyan.FFmpeg -e"; Tasks: ffmpeg
-Filename: "{app}\lila.exe"; Description: "{cm:LaunchProgram,lila}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\lila.exe"; Description: "{cm:LaunchProgram,Lila}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\lila.exe"; Parameters: "--updated --no-window"; Flags: nowait; Check: WizardSilent
 
 [UninstallDelete]
